@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>カードシャッフル占い・大アルカナ22枚（娯楽用途）</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .card-face {
+    background: linear-gradient(160deg, #fef3c7, #fde68a);
+    color: #581c87;
+    border: 2px solid #7c3aed;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+  }
+  .card-back {
+    background: repeating-linear-gradient(45deg, #4c1d95, #4c1d95 6px, #6d28d9 6px, #6d28d9 12px);
+    border: 2px solid #3b0764;
+    color: #fde68a;
+  }
+  .reversed { transform: rotate(180deg); }
+  @keyframes flipIn {
+    0%   { transform: rotateY(180deg); opacity: 0; }
+    100% { transform: rotateY(0deg);   opacity: 1; }
+  }
+  .flip-in { animation: flipIn 0.6s ease-out both; }
+</style>
+</head>
+<body class="bg-gradient-to-br from-indigo-950 via-purple-950 to-slate-900 text-slate-100 min-h-screen">
+<div class="max-w-5xl mx-auto p-4">
+  <header class="mb-3">
+    <h1 class="text-2xl md:text-3xl font-bold text-amber-200">カードシャッフル占い・大アルカナ22枚</h1>
+    <p class="text-xs text-amber-300/80 mt-1">公知の伝統名称・公領域モチーフのみ使用</p>
+    <div class="bg-amber-900/40 border-l-4 border-amber-400 p-3 mt-2 text-xs text-amber-100 rounded" role="note">
+      <strong>注記:</strong> 本アプリは<strong>娯楽用途</strong>です。カードの選定・配置は<strong>機械生成（疑似乱数）</strong>であり、<strong>科学的根拠はありません</strong>。重要な意思決定には用いないでください。
+    </div>
+  </header>
+
+  <section aria-labelledby="ctrl-h" class="bg-slate-800/70 rounded-lg p-4 mb-4">
+    <h2 id="ctrl-h" class="text-lg font-semibold mb-3 text-amber-200">スプレッド選択</h2>
+    <div class="flex flex-wrap gap-2 items-center">
+      <label class="text-sm flex items-center gap-1">
+        <input type="radio" name="spread" value="1" checked /> 1枚引き（要点）
+      </label>
+      <label class="text-sm flex items-center gap-1">
+        <input type="radio" name="spread" value="3" /> 3枚引き（過去・現在・未来）
+      </label>
+      <label class="text-sm flex items-center gap-1">
+        <input type="radio" name="spread" value="5" /> 5枚引き（簡略ヘキサグラム5位置）
+      </label>
+    </div>
+    <div class="mt-3">
+      <label class="text-xs text-amber-300/80 block mb-1" for="qInput">質問（任意・履歴に保存）</label>
+      <input id="qInput" type="text" maxlength="60" placeholder="例: 今週の心構えは？" class="w-full md:w-2/3 bg-slate-900 border border-slate-700 rounded p-1 text-sm text-slate-100" />
+    </div>
+    <div class="mt-3 flex flex-wrap gap-2">
+      <button id="shuffleBtn" class="bg-purple-600 hover:bg-purple-500 text-white rounded px-4 py-1 text-sm font-bold">シャッフル＆引く</button>
+      <label class="text-sm flex items-center gap-1 text-amber-100">
+        <input type="checkbox" id="reverseToggle" checked /> 逆位置あり
+      </label>
+    </div>
+  </section>
+
+  <section id="resultSection" aria-labelledby="result-h" class="hidden bg-slate-800/70 rounded-lg p-4 mb-4">
+    <h2 id="result-h" class="text-lg font-semibold mb-3 text-amber-200">結果</h2>
+    <p id="qDisp" class="text-xs text-amber-300/80 mb-2"></p>
+    <div id="cardLayout" class="flex flex-wrap gap-3 justify-center mb-4"></div>
+    <div id="readingList" class="space-y-3"></div>
+    <div class="mt-4 flex flex-wrap gap-2">
+      <button id="favBtn" class="bg-pink-500 hover:bg-pink-400 text-white rounded px-3 py-1 text-sm">お気に入りに追加</button>
+      <button id="copyBtn" class="bg-slate-500 hover:bg-slate-400 text-white rounded px-3 py-1 text-sm">結果コピー</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="hist-h" class="bg-slate-800/70 rounded-lg p-4 mb-4">
+    <div class="flex justify-between items-center mb-2">
+      <h2 id="hist-h" class="text-lg font-semibold text-amber-200">履歴 (<span id="histCount">0</span>/30)</h2>
+      <button id="clearHist" class="text-xs bg-slate-600 hover:bg-slate-500 rounded px-2 py-1">クリア</button>
+    </div>
+    <ul id="histList" class="text-sm space-y-1 max-h-64 overflow-auto"></ul>
+  </section>
+
+  <section aria-labelledby="fav-h" class="bg-slate-800/70 rounded-lg p-4 mb-4">
+    <div class="flex justify-between items-center mb-2">
+      <h2 id="fav-h" class="text-lg font-semibold text-amber-200">お気に入り (<span id="favCount">0</span>/10)</h2>
+      <button id="clearFav" class="text-xs bg-slate-600 hover:bg-slate-500 rounded px-2 py-1">クリア</button>
+    </div>
+    <ul id="favList" class="text-sm space-y-1"></ul>
+  </section>
+
+  <section aria-labelledby="deck-h" class="bg-slate-800/70 rounded-lg p-4 mb-4">
+    <h2 id="deck-h" class="text-lg font-semibold text-amber-200 mb-2">大アルカナ22枚一覧</h2>
+    <div id="deckList" class="grid grid-cols-2 md:grid-cols-4 gap-1 text-xs"></div>
+  </section>
+
+  <footer class="text-center text-xs text-amber-300/80 mt-6 pb-4">
+    <p><strong>娯楽用途・占い結果は機械生成・科学的根拠なし</strong></p>
+    <p class="mt-1">全データはお使いの端末内（localStorage）に保存されます。外部送信は一切ありません。</p>
+    <p class="mt-1">大アルカナの名称・モチーフは公知公領域（パブリックドメイン）に基づきます。著作物の転載はありません。</p>
+  </footer>
+</div>
+
+<script>
+'use strict';
+
+// 大アルカナ22枚: 公知の伝統名称（公領域）
+// 各カードのキーワード・意味は公領域の一般的解釈の独自要約（短文・著作物転載なし）
+const DECK = [
+  { n:0,  name:'愚者',       roman:'0',     symbol:'?',  up:['新たな旅立ち','自由な精神','無垢な好奇心','可能性の門出'],
+                              rv:['軽率な行動','準備不足','責任回避','道を見失う危険'] },
+  { n:1,  name:'魔術師',     roman:'I',     symbol:'∞', up:['意志の力','創造の始動','技能の発揮','目標設定の明確化'],
+                              rv:['才能の浪費','器用貧乏','口先のみ','詐欺的傾向'] },
+  { n:2,  name:'女教皇',     roman:'II',    symbol:'☽', up:['直観と洞察','静かな知恵','内なる声','秘めた知識'],
+                              rv:['思い込み','感情の閉鎖','直観の遮断','秘密の露見'] },
+  { n:3,  name:'女帝',       roman:'III',   symbol:'♀', up:['豊穣と創造','母性的愛','美と感性','育みの力'],
+                              rv:['過保護','停滞','感情過多','創造性の枯渇'] },
+  { n:4,  name:'皇帝',       roman:'IV',    symbol:'♂', up:['秩序と権威','安定の基盤','統率力','責任の遂行'],
+                              rv:['頑迷さ','支配欲','権威主義','柔軟性の喪失'] },
+  { n:5,  name:'教皇',       roman:'V',     symbol:'☩', up:['伝統と教え','倫理的指針','信頼と援助','正統な助言'],
+                              rv:['形式主義','偏見','慣習への盲従','教条的態度'] },
+  { n:6,  name:'恋人',       roman:'VI',    symbol:'♡', up:['結びつき','価値観の一致','重要な選択','調和の関係'],
+                              rv:['迷いと不一致','関係の停滞','誘惑','判断の先送り'] },
+  { n:7,  name:'戦車',       roman:'VII',   symbol:'⚔', up:['前進と勝利','意志の制御','行動力','障害の突破'],
+                              rv:['暴走','制御不能','方向喪失','衝突の危険'] },
+  { n:8,  name:'力',         roman:'VIII',  symbol:'∞', up:['内なる強さ','忍耐と勇気','感情の制御','穏やかな支配'],
+                              rv:['弱気','自信喪失','短気','感情に振り回される'] },
+  { n:9,  name:'隠者',       roman:'IX',    symbol:'☆', up:['内省と探求','賢明な孤独','内なる導き','慎重な熟考'],
+                              rv:['孤立','頑固な引きこもり','拒絶','洞察の欠如'] },
+  { n:10, name:'運命の輪',   roman:'X',     symbol:'☸', up:['転機と変化','幸運の巡り','流れに乗る','チャンス到来'],
+                              rv:['悪い巡り合わせ','停滞','機を逃す','逆境の予兆'] },
+  { n:11, name:'正義',       roman:'XI',    symbol:'⚖', up:['公正な判断','均衡','責任の自覚','明晰な結論'],
+                              rv:['不公正','偏見','判断の歪み','不誠実'] },
+  { n:12, name:'吊られた男', roman:'XII',   symbol:'♁', up:['視点の転換','受容と忍耐','一時的停滞の意味','犠牲からの学び'],
+                              rv:['無駄な停滞','拒絶','視野の固定','損失感'] },
+  { n:13, name:'死神',       roman:'XIII',  symbol:'☠', up:['終わりと再生','大きな変容','古いものの清算','次段階への移行'],
+                              rv:['停滞','変化への抵抗','過去への執着','長引く不調'] },
+  { n:14, name:'節制',       roman:'XIV',   symbol:'△', up:['調和と中庸','穏やかな統合','長期的視野','適度なバランス'],
+                              rv:['不均衡','過剰','焦り','調整の失敗'] },
+  { n:15, name:'悪魔',       roman:'XV',    symbol:'▼', up:['束縛と執着','欲望の自覚','物質的依存','逃れがたい現実'],
+                              rv:['束縛からの解放','依存の克服','自由の選択','悪縁を断つ'] },
+  { n:16, name:'塔',         roman:'XVI',   symbol:'⚡', up:['突発的崩壊','既存の破綻','衝撃的真実','再構築の必要'],
+                              rv:['崩壊の回避','変化の先送り','緩やかな再編','警告の認知'] },
+  { n:17, name:'星',         roman:'XVII',  symbol:'✦', up:['希望と霊感','未来への光明','癒しと安らぎ','理想の指針'],
+                              rv:['希望の薄れ','幻滅','理想と現実のずれ','迷走'] },
+  { n:18, name:'月',         roman:'XVIII', symbol:'☾', up:['不安と幻惑','潜在意識','曖昧な状況','直観に注意'],
+                              rv:['霧の晴れ','真実の露見','不安の解消','現実への帰還'] },
+  { n:19, name:'太陽',       roman:'XIX',   symbol:'☀', up:['成功と祝福','明朗な活力','率直な喜び','成就の確信'],
+                              rv:['一時的曇り','過信','虚栄','喜びの空回り'] },
+  { n:20, name:'審判',       roman:'XX',    symbol:'♪', up:['再生と覚醒','過去の総括','重要な決断','新たな段階'],
+                              rv:['機を逃す','過去への執着','決断の先送り','自己否定'] },
+  { n:21, name:'世界',       roman:'XXI',   symbol:'◯', up:['完成と達成','統合と充足','円環の完了','次の旅へ'],
+                              rv:['未完成','停滞','詰めの甘さ','閉塞感'] }
+];
+
+const SPREADS = {
+  '1': { positions: ['今のテーマ'] },
+  '3': { positions: ['過去', '現在', '未来'] },
+  '5': { positions: ['中心の課題', '原因（過去）', '可能性（未来）', '助言（意識）', '結果（無意識）'] }
+};
+
+const STORE = {
+  hist: 'tarot22.hist.v1',
+  fav:  'tarot22.fav.v1'
+};
+
+function loadJSON(key, def) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; }
+  catch(e) { return def; }
+}
+function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch(e){} }
+
+let history = loadJSON(STORE.hist, []);
+let favorites = loadJSON(STORE.fav, []);
+let currentResult = null;
+
+function shuffleDeck() {
+  const arr = DECK.map((c, i) => i);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function drawCards(count, allowReversed) {
+  const shuffled = shuffleDeck();
+  const picks = shuffled.slice(0, count);
+  return picks.map(idx => ({
+    idx,
+    reversed: allowReversed ? Math.random() < 0.5 : false
+  }));
+}
+
+function buildCardSVG(card, reversed) {
+  return `
+    <svg width="120" height="180" viewBox="0 0 120 180" aria-hidden="true">
+      <rect x="2" y="2" width="116" height="176" rx="8" fill="#fef3c7" stroke="#7c3aed" stroke-width="2"/>
+      <rect x="8" y="8" width="104" height="164" rx="4" fill="none" stroke="#a78bfa" stroke-width="1" stroke-dasharray="3,2"/>
+      <text x="60" y="32" font-size="14" font-weight="bold" text-anchor="middle" fill="#581c87">${card.roman}</text>
+      <text x="60" y="56" font-size="22" font-weight="bold" text-anchor="middle" fill="#581c87">${card.n}</text>
+      <text x="60" y="100" font-size="40" text-anchor="middle" fill="#7c3aed">${card.symbol}</text>
+      <text x="60" y="140" font-size="14" font-weight="bold" text-anchor="middle" fill="#581c87">${card.name}</text>
+      <text x="60" y="162" font-size="9" text-anchor="middle" fill="#9333ea">${reversed ? '逆位置' : '正位置'}</text>
+    </svg>
+  `;
+}
+
+function renderResult(picks, spreadKey, question) {
+  const sec = document.getElementById('resultSection');
+  sec.classList.remove('hidden');
+  document.getElementById('qDisp').textContent = question ? `質問: ${question}` : '質問: （未入力）';
+
+  const layout = document.getElementById('cardLayout');
+  layout.innerHTML = '';
+  const reading = document.getElementById('readingList');
+  reading.innerHTML = '';
+
+  const positions = SPREADS[spreadKey].positions;
+  picks.forEach((p, i) => {
+    const card = DECK[p.idx];
+    const wrap = document.createElement('div');
+    wrap.className = 'flex flex-col items-center flip-in';
+    wrap.style.animationDelay = (i * 0.15) + 's';
+    const pos = document.createElement('div');
+    pos.className = 'text-xs text-amber-300 mb-1';
+    pos.textContent = positions[i];
+    wrap.appendChild(pos);
+    const inner = document.createElement('div');
+    inner.innerHTML = buildCardSVG(card, p.reversed);
+    if (p.reversed) inner.firstElementChild.classList.add('reversed');
+    wrap.appendChild(inner);
+    layout.appendChild(wrap);
+
+    // reading panel
+    const panel = document.createElement('div');
+    panel.className = 'bg-slate-900/60 border border-purple-700 rounded p-3';
+    const meanings = p.reversed ? card.rv : card.up;
+    const meanText = meanings.map(m => `・${m}`).join('<br/>');
+    panel.innerHTML = `
+      <div class="font-bold text-amber-200">[${positions[i]}] ${card.name} (${card.roman}) <span class="text-xs ${p.reversed?'text-pink-300':'text-emerald-300'}">${p.reversed?'逆位置':'正位置'}</span></div>
+      <div class="text-sm text-slate-200 mt-1 leading-relaxed">${meanText}</div>
+    `;
+    reading.appendChild(panel);
+  });
+
+  currentResult = {
+    ts: Date.now(),
+    spread: spreadKey,
+    question: question,
+    picks: picks.map(p => ({ idx: p.idx, reversed: p.reversed }))
+  };
+  addHistory(currentResult);
+}
+
+function shuffle() {
+  const spreadKey = document.querySelector('input[name="spread"]:checked').value;
+  const allowRv = document.getElementById('reverseToggle').checked;
+  const q = document.getElementById('qInput').value.trim();
+  const count = parseInt(spreadKey, 10);
+  const picks = drawCards(count, allowRv);
+  renderResult(picks, spreadKey, q);
+}
+
+function recSummary(rec) {
+  const spread = rec.spread + '枚';
+  const cards = rec.picks.map(p => `${DECK[p.idx].name}${p.reversed?'(逆)':''}`).join(' / ');
+  return `${spread}: ${cards}`;
+}
+
+function renderHistory() {
+  const ul = document.getElementById('histList');
+  document.getElementById('histCount').textContent = history.length;
+  ul.innerHTML = '';
+  history.forEach((h, i) => {
+    const li = document.createElement('li');
+    li.className = 'flex justify-between items-center bg-slate-900/60 rounded px-2 py-1 border border-slate-700';
+    const dt = new Date(h.ts);
+    const ds = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
+    li.innerHTML = `<span class="text-xs"><span class="text-amber-300">${ds}</span> ${recSummary(h)}${h.question?' / '+h.question:''}</span>`;
+    const btn = document.createElement('button');
+    btn.className = 'text-xs bg-pink-300 hover:bg-pink-200 text-pink-900 rounded px-2 py-0.5';
+    btn.textContent = '★';
+    btn.addEventListener('click', () => addFavorite(h));
+    li.appendChild(btn);
+    ul.appendChild(li);
+  });
+}
+
+function renderFavorites() {
+  const ul = document.getElementById('favList');
+  document.getElementById('favCount').textContent = favorites.length;
+  ul.innerHTML = '';
+  favorites.forEach((f, i) => {
+    const li = document.createElement('li');
+    li.className = 'flex justify-between items-center bg-pink-900/30 rounded px-2 py-1 border border-pink-700';
+    const dt = new Date(f.ts);
+    const ds = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+    li.innerHTML = `<span class="text-xs"><span class="text-pink-300">${ds}</span> ${recSummary(f)}${f.question?' / '+f.question:''}</span>`;
+    const btn = document.createElement('button');
+    btn.className = 'text-xs bg-slate-600 hover:bg-slate-500 rounded px-2 py-0.5';
+    btn.textContent = '削除';
+    btn.addEventListener('click', () => {
+      favorites.splice(i, 1);
+      saveJSON(STORE.fav, favorites);
+      renderFavorites();
+    });
+    li.appendChild(btn);
+    ul.appendChild(li);
+  });
+}
+
+function addHistory(rec) {
+  history.unshift(rec);
+  if (history.length > 30) history = history.slice(0, 30);
+  saveJSON(STORE.hist, history);
+  renderHistory();
+}
+
+function addFavorite(rec) {
+  if (favorites.length >= 10) {
+    alert('お気に入りは10件までです。古いものを削除してください。');
+    return;
+  }
+  if (favorites.some(f => f.ts === rec.ts)) {
+    alert('既にお気に入りに追加されています。');
+    return;
+  }
+  favorites.unshift({ ...rec });
+  saveJSON(STORE.fav, favorites);
+  renderFavorites();
+}
+
+function renderDeck() {
+  const div = document.getElementById('deckList');
+  div.innerHTML = '';
+  DECK.forEach(c => {
+    const span = document.createElement('div');
+    span.className = 'bg-slate-900/50 rounded px-2 py-1 border border-slate-700';
+    span.innerHTML = `<span class="text-amber-300">${c.roman}</span> <span class="text-amber-200">${c.symbol}</span> ${c.name}`;
+    div.appendChild(span);
+  });
+}
+
+document.getElementById('shuffleBtn').addEventListener('click', shuffle);
+document.getElementById('favBtn').addEventListener('click', () => {
+  if (currentResult) addFavorite(currentResult);
+});
+document.getElementById('copyBtn').addEventListener('click', () => {
+  if (!currentResult) return;
+  const lines = [`【タロット】${currentResult.spread}枚引き`];
+  if (currentResult.question) lines.push(`質問: ${currentResult.question}`);
+  const positions = SPREADS[currentResult.spread].positions;
+  currentResult.picks.forEach((p, i) => {
+    const c = DECK[p.idx];
+    const meanings = p.reversed ? c.rv : c.up;
+    lines.push(`[${positions[i]}] ${c.name} (${c.roman}) ${p.reversed?'逆位置':'正位置'}: ${meanings.join(' / ')}`);
+  });
+  lines.push('（娯楽用途・機械生成・科学的根拠なし）');
+  const text = lines.join('\n');
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(() => alert('結果をコピーしました。'), () => alert('コピー失敗'));
+  } else {
+    alert('クリップボードAPIに対応していません。');
+  }
+});
+document.getElementById('clearHist').addEventListener('click', () => {
+  if (confirm('履歴をすべて削除しますか？')) {
+    history = [];
+    saveJSON(STORE.hist, history);
+    renderHistory();
+  }
+});
+document.getElementById('clearFav').addEventListener('click', () => {
+  if (confirm('お気に入りをすべて削除しますか？')) {
+    favorites = [];
+    saveJSON(STORE.fav, favorites);
+    renderFavorites();
+  }
+});
+
+renderHistory();
+renderFavorites();
+renderDeck();
+</script>
+</body>
+</html>
